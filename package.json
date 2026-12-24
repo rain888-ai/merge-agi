@@ -1,0 +1,14 @@
+{
+  "name": "merge-agi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "《合成大 AGI · MERGE AGI》 Pure Physics Suika-Style AI Merge Game + Live Global Leaderboard",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase-admin": "^13.2.0"
+  }
+}

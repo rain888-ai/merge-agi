@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>合成大 AGI · MERGE AGI | AI 圈纯物理大合成小游戏</title>
+  <meta name="description" content="纯物理无道具！从 Nano 香蕉、豆包、Kimi、千问、DeepSeek、Claude💩 一路碰撞合成到 NVIDIA H100 与终极 AGI，实时全服排行榜点开即玩！" />
+  <meta property="og:title" content="合成大 AGI · MERGE AGI" />
+  <meta property="og:description" content="AI 圈《合成大西瓜》纯物理无道具冲榜！你能合出终极 AGI 吗？" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#fff8ec" />
+  <link rel="icon" type="image/png" href="./assets/logos/agi.png" />
+  <link rel="stylesheet" href="./style.css?v=3" />
+</head>
+<body>
+  <div class="studio-backdrop" aria-hidden="true">
+    <div class="sun-glow"></div>
+    <div class="bokeh bokeh-1"></div>
+    <div class="bokeh bokeh-2"></div>
+    <div class="bokeh bokeh-3"></div>
+  </div>
+
+  <main class="app-shell">
+    <!-- Top Compact Header -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <img class="brand-emblem" src="./assets/logos/agi.png" alt="AGI" />
+        <div class="brand-text">
+          <h1 id="gameTitle">合成大 AGI</h1>
+          <p id="gameSub">纯物理 · 无道具冲榜</p>
+        </div>
+      </div>
+
+      <nav class="top-actions" aria-label="Game controls">
+        <button id="btnLeaderboard" class="icon-pill" type="button" title="排行榜">
+          <span class="pill-ico">🏆</span>
+          <span id="txtRankBtn">排行</span>
+        </button>
+        <button id="btnRestart" class="icon-pill restart-pill" type="button" title="重开一局" aria-label="重开一局">
+          <span class="pill-ico">↻</span>
+          <span class="hide-narrow" id="txtRestartBtn">重开</span>
+        </button>
+        <button id="btnSound" class="icon-pill icon-only" type="button" aria-label="Sound toggle" title="音效开关">🔊</button>
+        <button id="btnLang" class="icon-pill icon-only lang-pill" type="button" aria-label="Switch language">EN</button>
+      </nav>
+    </header>
+
+    <!-- Live HUD Strip -->
+    <section class="hud-strip" aria-label="Score and next orb">
+      <div class="hud-card score-card">
+        <div class="hud-label" id="lblScore">算力分</div>
+        <div class="score-val" id="scoreVal">0</div>
+        <div class="best-row">
+          <span id="lblBest">最高分</span>
+          <strong id="bestVal">0</strong>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="quip-bar" id="quipBar">
+          <span id="quipText">纯技术无道具 · 实时全服榜</span>
+        </div>
+        <div class="agi-counter" id="agiCounter">
+          <img src="./assets/logos/agi.png" alt="" />
+          <span id="lblAgiCount">大 AGI</span>
+          <strong id="agiCountVal">0</strong>
+        </div>
+      </div>
+
+      <div class="hud-card next-card">
+        <div class="hud-label" id="lblNext">下一个</div>
+        <div class="next-orb-wrap" id="nextOrbWrap">
+          <div class="next-orb-badge" id="nextOrbBadge">
+            <img id="nextOrbImg" src="./assets/logos/banana.png" alt="" />
+          </div>
+        </div>
+        <div class="next-name" id="nextOrbName">Nano 香蕉</div>
+      </div>
+    </section>
+
+    <!-- Acrylic Glass Physics Tank -->
+    <section class="stage-section">
+      <div class="canvas-stage" id="canvasStage">
+        <canvas id="gameCanvas" aria-label="Merge AGI game tank"></canvas>
+
+        <!-- First-drop gentle guide pill -->
+        <div class="drag-hint" id="dragHint">按住左右拖动瞄准 · 松手投下模型</div>
+
+        <!-- Singularity / Supernova Celebration Banner -->
+        <div class="celebrate-banner hidden" id="celebrateBanner"></div>
+      </div>
+    </section>
+
+    <!-- Bottom 11-Tier Evolution Chain Bar -->
+    <section class="evo-panel" aria-label="11-tier AI evolution chain">
+      <div class="evo-header">
+        <span id="evoTitle">进化链 · 两个相同即合体</span>
+        <span class="live-status-tag local" id="liveStatusTag">○ 连接全服中</span>
+      </div>
+      <div class="evo-track" id="evoTrack"></div>
+    </section>
+  </main>
+
+  <!-- Result Modal (with Live Overflow Snapshot + Play-First Claim-Later + X Share) -->
+  <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+    <div class="modal-card result-card">
+      <div class="res-header">
+        <h2 id="resTitle">算力箱溢出 · 炼丹结束</h2>
+        <p class="res-sub" id="resSub">纯物理无道具 · 实时全服核验</p>
+      </div>
+
+      <!-- Hero Row: Live Tank Overflow Snapshot + Big Score & Peak Orb -->
+      <div class="res-hero">
+        <div class="snapshot-frame">
+          <img id="resSnapshotImg" src="" alt="阵亡现场实拍" />
+          <span class="snapshot-tag" id="resSnapCaption">📸 阵亡现场实拍</span>
+        </div>
+
+        <div class="res-summary">
+          <div class="res-score-box">
+            <span class="res-score-label" id="lblStatScore">本局分数</span>
+            <strong class="res-score-num" id="resScoreNum">0</strong>
+          </div>
+
+          <div class="res-peak-pill">
+            <div class="peak-orb-mini" id="resPeakOrb">
+              <img id="resPeakImg" src="./assets/logos/banana.png" alt="" />
+            </div>
+            <div class="peak-meta">
+              <span id="lblStatMaxTier">最高合成</span>
+              <strong id="resPeakName">Nano 香蕉</strong>
+            </div>
+          </div>
+
+          <div class="res-mini-grid">
+            <div class="mini-stat">
+              <span id="lblStatAgi">合出 AGI</span>
+              <strong id="resAgiNum">0</strong>
+            </div>
+            <div class="mini-stat">
+              <span id="lblStatCombo">最高连消</span>
+              <strong id="resComboNum">x1</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inline Play-First Claim-Later Nickname Registration -->
+      <div class="claim-box" id="resClaimBox">
+        <div class="claim-head">
+          <span id="lblClaimTitle">登记名字上全服排行榜</span>
+          <span class="claim-rank-chip" id="resRankChip">实时核验中...</span>
+        </div>
+        <div class="claim-form">
+          <input
+            id="resClaimInput"
+            type="text"
+            maxlength="14"
+            autocomplete="nickname"
+            placeholder="输入昵称或 X ID（1-14字）"
+          />
+          <button id="resClaimBtn" class="btn-claim" type="button">确认上榜</button>
+        </div>
+        <p class="claim-hint" id="resClaimHint"></p>
+      </div>
+
+      <!-- Side-by-Side 2-Column X Share Buttons -->
+      <div class="x-share-row">
+        <button id="btnShareX" class="btn-x-primary" type="button">𝕏 晒图发 X</button>
+        <button id="btnCopyX" class="btn-x-secondary" type="button">复制 X 文案</button>
+      </div>
+
+      <!-- Bottom Navigation Row -->
+      <div class="res-footer-row">
+        <button id="btnPlayAgain" class="btn-play-again" type="button">再来一局</button>
+        <button id="btnResBoard" class="btn-view-board" type="button">看排行榜</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Global Leaderboard Modal -->
+  <div class="modal-backdrop hidden" id="boardModal" role="dialog" aria-modal="true" aria-labelledby="boardTitle">
+    <div class="modal-card board-card">
+      <div class="board-header">
+        <div>
+          <h2 id="boardTitle">实时全服算力榜</h2>
+          <p class="board-meta" id="boardMeta">● 实时全服 · 今日统计加载中...</p>
+        </div>
+        <button id="btnCloseBoard" class="btn-close-x" type="button" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="board-tabs" role="tablist">
+        <button class="board-tab active" data-tab="daily" id="tabDaily" type="button">今日榜</button>
+        <button class="board-tab" data-tab="all" id="tabAll" type="button">总榜</button>
+        <button class="board-tab" data-tab="agi" id="tabAgi" type="button">AGI 殿堂</button>
+        <button class="board-tab" data-tab="local" id="tabLocal" type="button">本机</button>
+      </div>
+
+      <!-- Pinned Personal Rank & Rename Strip -->
+      <div class="me-banner hidden" id="boardMeBanner">
+        <div class="me-banner-info">
+          <strong id="boardMeRank">我的排名：--</strong>
+          <span id="boardMeGap">继续冲榜！</span>
+        </div>
+        <button id="btnBoardRename" class="btn-rename-mini" type="button">改名</button>
+      </div>
+
+      <!-- Inline Rename Drawer inside Leaderboard -->
+      <div class="board-rename-bar hidden" id="boardRenameBar">
+        <input id="boardRenameInput" type="text" maxlength="14" placeholder="输入新昵称（保留历史最高分）" />
+        <button id="boardRenameSave" class="btn-claim" type="button">保存</button>
+      </div>
+
+      <div class="board-list" id="boardList"></div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    if (location.hostname.endsWith('github.io')) {
+      window.MERGE_AGI_API_BASE = 'https://merge-agi-662767115249.us-east1.run.app';
+    }
+  </script>
+  <script type="module" src="./js/game.js?v=3"></script>
+</body>
+</html>
