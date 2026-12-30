@@ -10,7 +10,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#fff8ec" />
   <link rel="icon" type="image/png" href="./assets/logos/agi.png" />
-  <link rel="stylesheet" href="./style.css?v=3" />
+  <link rel="stylesheet" href="./style.css?v=4" />
 </head>
 <body>
   <div class="studio-backdrop" aria-hidden="true">
@@ -36,12 +36,12 @@
           <span class="pill-ico">🏆</span>
           <span id="txtRankBtn">排行</span>
         </button>
+        <button id="btnSound" class="icon-pill icon-only" type="button" aria-label="Sound toggle" title="音效开关">🔊</button>
+        <button id="btnLang" class="icon-pill icon-only lang-pill" type="button" aria-label="Switch language">EN</button>
         <button id="btnRestart" class="icon-pill restart-pill" type="button" title="重开一局" aria-label="重开一局">
           <span class="pill-ico">↻</span>
           <span class="hide-narrow" id="txtRestartBtn">重开</span>
         </button>
-        <button id="btnSound" class="icon-pill icon-only" type="button" aria-label="Sound toggle" title="音效开关">🔊</button>
-        <button id="btnLang" class="icon-pill icon-only lang-pill" type="button" aria-label="Switch language">EN</button>
       </nav>
     </header>
 
@@ -100,6 +100,17 @@
       <div class="evo-track" id="evoTrack"></div>
     </section>
   </main>
+
+  <dialog id="restartDialog" aria-labelledby="restartTitle" aria-describedby="restartNote">
+    <form method="dialog">
+      <h2 id="restartTitle"></h2>
+      <p id="restartNote"></p>
+      <div class="restart-actions">
+        <button id="cancelRestart" value="cancel" autofocus></button>
+        <button id="confirmRestart" value="restart"></button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- Result Modal (with Live Overflow Snapshot + Play-First Claim-Later + X Share) -->
   <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resTitle">
@@ -223,6 +234,6 @@
       window.MERGE_AGI_API_BASE = 'https://merge-agi-662767115249.us-east1.run.app';
     }
   </script>
-  <script type="module" src="./js/game.js?v=3"></script>
+  <script type="module" src="./js/game.js?v=4"></script>
 </body>
 </html>

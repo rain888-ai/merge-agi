@@ -34,7 +34,6 @@ class MergeAgiApp {
     this.isPaused = false;
     this.toastTimer = null;
     this.celebrateTimer = null;
-    this.restartConfirmUntil = 0;
     this.activeBoardTab = 'daily';
     this.lastQuipMood = 'normal';
     this.inDangerAlert = false;
@@ -56,6 +55,10 @@ class MergeAgiApp {
 
   t() {
     return I18N[this.lang];
+  }
+
+  openingTip() {
+    return this.lang === 'zh' ? '别让模型堆过虚线' : 'Keep the stack below the dashed line';
   }
 
   async boot() {
@@ -104,12 +107,12 @@ class MergeAgiApp {
       const node = document.createElement('div');
       node.className = 'evo-node';
       node.dataset.tier = String(i);
-      node.title = `${def.nameZh} (Lv.${def.level})`;
       node.innerHTML = `
         <div class="evo-dot" style="background: radial-gradient(circle at 32% 30%, ${def.fillTop}, ${def.fillMid} 58%, ${def.fillBot}); border-color: ${def.rim};">
           <img src="${TIER_LOGO_URLS[i]}" alt="" loading="lazy" />
         </div>
         <span class="evo-lv">${def.level}</span>
+        <span class="evo-name"></span>
       `;
       track.appendChild(node);
     }
@@ -146,6 +149,7 @@ class MergeAgiApp {
   syncHud(bumpScore = false) {
     const scoreEl = $('scoreVal');
     scoreEl.textContent = this.world.score.toLocaleString();
+    scoreEl.classList.toggle('long-score', scoreEl.textContent.length > 5);
     // Pure GPU compositor animation — zero forced layout reflow!
     if (bumpScore && scoreEl.animate) {
       scoreEl.animate(
@@ -553,19 +557,29 @@ class MergeAgiApp {
   // Restart (w/ Accidental Mid-Run Wipe Protection), Controls & 60 FPS Loop
   // ============================================================================
   requestRestart() {
-    const now = Date.now();
-    // Protect players from accidentally wiping a 200+ pt active run with a stray thumb tap
-    if (!this.world.gameOver && this.world.score >= 200 && now > this.restartConfirmUntil) {
-      this.restartConfirmUntil = now + 2600;
-      this.showToast(
-        this.lang === 'zh'
-          ? `再点一次重开（当前 ${this.world.score.toLocaleString()} 分）`
-          : `Tap again to reset (${this.world.score.toLocaleString()} pts)`
-      );
+    if (this.world.gameOver || !this.world.dropCount) {
+      this.restartGame();
       return;
     }
-    this.restartConfirmUntil = 0;
-    this.restartGame();
+    const dialog = $('restartDialog');
+    const zh = this.lang === 'zh';
+    const score = this.world.score.toLocaleString();
+    $('restartTitle').textContent = zh ? '重开一局？' : 'Restart this game?';
+    $('restartNote').textContent = zh
+      ? `本局 ${score} 分的进度将清空，最高分会保留。`
+      : `Your current score (${score}) will reset. Your best score stays.`;
+    $('cancelRestart').textContent = zh ? '继续游戏' : 'Keep playing';
+    $('confirmRestart').textContent = zh ? '确认重开' : 'Restart';
+    if (!dialog.showModal) {
+      if (window.confirm($('restartNote').textContent)) this.restartGame();
+      return;
+    }
+    this.isPaused = true;
+    this.isPointerDown = false;
+    this.activePointerId = null;
+    this.keysHeld.left = this.keysHeld.right = false;
+    dialog.returnValue = 'cancel';
+    dialog.showModal();
   }
 
   restartGame() {
@@ -579,7 +593,7 @@ class MergeAgiApp {
     this.syncHud(false);
     this.syncNextPreview();
     this.syncEvoTrack();
-    this.setQuip(this.t().pureBadge, 'normal');
+    this.setQuip(this.openingTip());
     leaderboard.startRunSession().then(() => this.refreshLiveTag());
   }
 
@@ -625,7 +639,7 @@ class MergeAgiApp {
     });
 
     window.addEventListener('keydown', (e) => {
-      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if ($('restartDialog').open || ['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) return;
       if (!$('boardModal').classList.contains('hidden')) {
         if (e.key === 'Escape') this.closeLeaderboard();
         return;
@@ -658,6 +672,11 @@ class MergeAgiApp {
 
     $('btnLeaderboard').addEventListener('click', () => this.openLeaderboard('daily'));
     $('btnRestart').addEventListener('click', () => this.requestRestart());
+    $('restartDialog').addEventListener('close', (event) => {
+      this.isPaused = false;
+      this.lastFrameTs = performance.now();
+      if (event.target.returnValue === 'restart') this.restartGame();
+    });
     $('btnSound').addEventListener('click', () => {
       sound.toggleMute();
       this.updateSoundButton();
@@ -716,7 +735,10 @@ class MergeAgiApp {
     let resizeTimer = null;
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => this.renderer.resize(), 100);
+      resizeTimer = setTimeout(() => {
+        this.renderer.resize();
+        if (this.isPaused) this.renderer.render(this.world, false);
+      }, 100);
     });
   }
 
@@ -726,6 +748,18 @@ class MergeAgiApp {
 
   applyLanguage() {
     const c = this.t();
+    document.documentElement.lang = this.lang === 'zh' ? 'zh-CN' : 'en';
+    $('btnLeaderboard').setAttribute('aria-label', c.rankBtn);
+    $('btnLeaderboard').title = c.boardTitle;
+    $('btnRestart').setAttribute('aria-label', c.restartBtn);
+    $('btnRestart').title = c.restartBtn;
+    for (const node of $('evoTrack').children) {
+      const def = TIERS[node.dataset.tier];
+      const name = this.lang === 'zh' ? def.nameZh : def.nameEn;
+      node.querySelector('.evo-name').textContent = name;
+      node.title = `${name} (Lv.${def.level})`;
+    }
+    if (!this.world.dropCount) this.setQuip(this.openingTip());
     $('gameTitle').textContent = c.gameTitle;
     $('gameSub').textContent = c.gameSub;
     $('txtRankBtn').textContent = c.rankBtn;
