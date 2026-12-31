@@ -127,7 +127,8 @@ export class LeaderboardClient {
   }
 
   async startRunSession() {
-    this.activeSession = { startedAtClient: Date.now(), runId: null, runToken: null };
+    const session = { startedAtClient: Date.now(), runId: null, runToken: null };
+    this.activeSession = session;
     try {
       const data = await fetchJsonWithTimeout(
         `${getApiBase()}/api/run/start`,
@@ -138,7 +139,8 @@ export class LeaderboardClient {
         },
         3200
       );
-      if (data.ok) {
+      // A previous run's delayed response must not replace the restarted session.
+      if (data.ok && this.activeSession === session) {
         this.liveConnected = true;
         this.activeSession = {
           runId: data.runId,

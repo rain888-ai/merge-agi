@@ -3,11 +3,11 @@
 // Pure Physics · Zero Power-ups · 60 FPS Zero-Reflow · Live Global Leaderboard · X Poster
 // ============================================================================
 
-import { TIERS, MAX_TIER, TIER_LOGO_URLS, I18N, preloadAllTierImages } from './tiers.js?v=3';
+import { TIERS, MAX_TIER, TIER_LOGO_URLS, I18N } from './tiers.js?v=3';
 import { MergePhysicsWorld } from './physics.js?v=3';
-import { MergeRenderer } from './renderer.js?v=3';
+import { MergeRenderer } from './renderer.js?v=4';
 import { sound } from './audio.js?v=3';
-import { leaderboard } from './leaderboard.js?v=3';
+import { leaderboard } from './leaderboard.js?v=4';
 import { generateMergePoster } from './poster.js?v=3';
 import { getBeijingDateKey } from './shared-validator.js?v=3';
 
@@ -30,6 +30,7 @@ class MergeAgiApp {
     this.activePointerId = null;
     this.hasDroppedOnce = false;
     this.lastFrameTs = 0;
+    this.onFrame = (ts) => this.loop(ts);
     this.rafId = null;
     this.isPaused = false;
     this.toastTimer = null;
@@ -40,7 +41,7 @@ class MergeAgiApp {
 
     this.lastRunSummary = null;
     this.lastSubmitResult = null;
-    this.lastSnapshotUrl = null;
+    this.snapshotReady = null;
 
     this.keysHeld = { left: false, right: false };
 
@@ -61,10 +62,7 @@ class MergeAgiApp {
     return this.lang === 'zh' ? '别让模型堆过虚线' : 'Keep the stack below the dashed line';
   }
 
-  async boot() {
-    await preloadAllTierImages();
-    await this.renderer.initSprites();
-    this.syncNextPreview();
+  boot() {
     this.syncEvoTrack();
 
     // Flush any queued offline runs and start live anti-tamper session
@@ -75,9 +73,10 @@ class MergeAgiApp {
   }
 
   startLoop() {
-    if (this.rafId !== null) return;
+    if (this.rafId !== null || document.hidden || this.isPaused) return;
+    if (this.world.gameOver && !this.renderer.hasActiveFx()) return;
     this.lastFrameTs = performance.now();
-    this.rafId = requestAnimationFrame((ts) => this.loop(ts));
+    this.rafId = requestAnimationFrame(this.onFrame);
   }
 
   stopLoop() {
@@ -109,11 +108,12 @@ class MergeAgiApp {
       node.dataset.tier = String(i);
       node.innerHTML = `
         <div class="evo-dot" style="background: radial-gradient(circle at 32% 30%, ${def.fillTop}, ${def.fillMid} 58%, ${def.fillBot}); border-color: ${def.rim};">
-          <img src="${TIER_LOGO_URLS[i]}" alt="" loading="lazy" />
+          <img crossorigin="anonymous" src="${TIER_LOGO_URLS[i]}" alt="" loading="lazy" decoding="async" fetchpriority="low" />
         </div>
         <span class="evo-lv">${def.level}</span>
         <span class="evo-name"></span>
       `;
+      this.renderer.registerLogo(i, node.querySelector('img'));
       track.appendChild(node);
     }
   }
@@ -128,6 +128,8 @@ class MergeAgiApp {
   }
 
   syncNextPreview() {
+    this.renderer.prepareSprite(this.world.currentTier);
+    this.renderer.prepareSprite(this.world.nextTier);
     const def = TIERS[this.world.nextTier];
     const badge = $('nextOrbBadge');
     const img = $('nextOrbImg');
@@ -243,15 +245,20 @@ class MergeAgiApp {
     this.isPointerDown = false;
     this.activePointerId = null;
 
-    // Render one clean final frame & capture live tank overflow snapshot!
-    this.renderer.render(this.world, false);
-    this.lastSnapshotUrl = this.renderer.captureSnapshotDataUrl();
     this.lastRunSummary = summary;
     this.lastSubmitResult = null;
-
+    this.renderer.render(this.world, false);
+    this.snapshotReady = this.renderer.captureSnapshot().then((blob) => {
+      if (!blob || this.lastRunSummary !== summary) return null;
+      const img = $('resSnapshotImg');
+      img.src = URL.createObjectURL(blob);
+      img.style.visibility = 'visible';
+      return img.src;
+    });
     this.openResultModal(summary);
 
     const submitRes = await leaderboard.submitRun(summary);
+    if (this.lastRunSummary !== summary) return;
     this.lastSubmitResult = submitRes;
     this.refreshLiveTag();
     this.updateResultRankUi(submitRes);
@@ -271,9 +278,6 @@ class MergeAgiApp {
     $('resTitle').textContent = title;
     $('resSub').textContent = copy.pureBadge;
 
-    if (this.lastSnapshotUrl) {
-      $('resSnapshotImg').src = this.lastSnapshotUrl;
-    }
     $('resScoreNum').textContent = summary.score.toLocaleString();
 
     const peakOrb = $('resPeakOrb');
@@ -395,6 +399,8 @@ class MergeAgiApp {
   async handleShareX() {
     const s = this.lastRunSummary || this.world.getRunSummary();
     const text = this.buildXShareText();
+    const snapshotDataUrl = await this.snapshotReady;
+    if (s !== this.lastRunSummary) return;
     const posterUrl = await generateMergePoster({
       lang: this.lang,
       nickname: leaderboard.getNickname() || $('resClaimInput').value.trim(),
@@ -405,8 +411,9 @@ class MergeAgiApp {
       dropCount: s.dropCount,
       rank: this.lastSubmitResult?.dailyRank || null,
       dateKey: getBeijingDateKey(),
-      snapshotDataUrl: this.lastSnapshotUrl,
+      snapshotDataUrl,
     });
+    if (s !== this.lastRunSummary) return;
 
     try {
       const a = document.createElement('a');
@@ -452,7 +459,7 @@ class MergeAgiApp {
   closeLeaderboard() {
     $('boardModal').classList.add('hidden');
     this.isPaused = false;
-    this.lastFrameTs = performance.now();
+    this.startLoop();
   }
 
   highlightBoardTab(tab) {
@@ -530,7 +537,7 @@ class MergeAgiApp {
       el.innerHTML = `
         <div class="rank-num${rankClass}">${rankLabel}</div>
         <div class="row-tier-dot" style="background: radial-gradient(circle at 32% 30%, ${def.fillTop}, ${def.fillMid} 58%, ${def.fillBot}); border-color: ${def.rim};">
-          <img src="${TIER_LOGO_URLS[def.tier]}" alt="" />
+          <img crossorigin="anonymous" src="${TIER_LOGO_URLS[def.tier]}" alt="" />
         </div>
         <div class="row-main">
           <div class="row-name">${this.escapeHtml(row.name)}${row.isMe ? ' (我)' : ''}</div>
@@ -583,6 +590,13 @@ class MergeAgiApp {
   }
 
   restartGame() {
+    this.lastRunSummary = null;
+    this.lastSubmitResult = null;
+    this.snapshotReady = null;
+    const snapshot = $('resSnapshotImg');
+    if (snapshot.src) URL.revokeObjectURL(snapshot.src);
+    snapshot.removeAttribute('src');
+    snapshot.style.visibility = 'hidden';
     $('resultModal').classList.add('hidden');
     $('boardModal').classList.add('hidden');
     $('celebrateBanner').classList.add('hidden');
@@ -594,6 +608,7 @@ class MergeAgiApp {
     this.syncNextPreview();
     this.syncEvoTrack();
     this.setQuip(this.openingTip());
+    this.startLoop();
     leaderboard.startRunSession().then(() => this.refreshLiveTag());
   }
 
@@ -674,8 +689,8 @@ class MergeAgiApp {
     $('btnRestart').addEventListener('click', () => this.requestRestart());
     $('restartDialog').addEventListener('close', (event) => {
       this.isPaused = false;
-      this.lastFrameTs = performance.now();
       if (event.target.returnValue === 'restart') this.restartGame();
+      else this.startLoop();
     });
     $('btnSound').addEventListener('click', () => {
       sound.toggleMute();
@@ -737,7 +752,7 @@ class MergeAgiApp {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
         this.renderer.resize();
-        if (this.isPaused) this.renderer.render(this.world, false);
+        if (this.isPaused || this.world.gameOver) this.renderer.render(this.world, false);
       }, 100);
     });
   }
@@ -794,11 +809,13 @@ class MergeAgiApp {
   }
 
   loop(ts) {
+    this.rafId = null;
     const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastFrameTs) / 1000));
     this.lastFrameTs = ts;
 
     if (!this.isPaused) {
-      if (!this.world.gameOver) {
+      const wasOver = this.world.gameOver;
+      if (!wasOver) {
         const keySpeed = 290;
         if (this.keysHeld.left) this.world.setAimX(this.world.aimX - keySpeed * dt);
         if (this.keysHeld.right) this.world.setAimX(this.world.aimX + keySpeed * dt);
@@ -818,10 +835,13 @@ class MergeAgiApp {
         this.setQuip(this.t().pureBadge, 'normal');
       }
 
-      this.renderer.render(this.world, this.isPointerDown);
+      // The transition frame was already drawn by handleGameOver. Let any
+      // remaining particles and score popups finish before sleeping.
+      if (!this.world.gameOver || wasOver) this.renderer.render(this.world, this.isPointerDown);
+      if (!this.world.gameOver || this.renderer.hasActiveFx()) {
+        this.rafId = requestAnimationFrame(this.onFrame);
+      }
     }
-
-    this.rafId = requestAnimationFrame((nextTs) => this.loop(nextTs));
   }
 }
 

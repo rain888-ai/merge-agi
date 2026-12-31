@@ -9,8 +9,20 @@
   <meta property="og:description" content="AI 圈《合成大西瓜》纯物理无道具冲榜！你能合出终极 AGI 吗？" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#fff8ec" />
-  <link rel="icon" type="image/png" href="./assets/logos/agi.png" />
+  <link rel="icon" type="image/png" href="./assets/logos/agi.png?v=1" />
   <link rel="stylesheet" href="./style.css?v=4" />
+  <link rel="modulepreload" href="./js/game.js?v=5" />
+  <link rel="modulepreload" href="./js/physics.js?v=3" />
+  <link rel="modulepreload" href="./js/renderer.js?v=4" />
+  <link rel="modulepreload" href="./js/tiers.js?v=3" />
+  <link rel="modulepreload" href="./js/leaderboard.js?v=4" />
+  <link rel="modulepreload" href="./js/shared-validator.js?v=3" />
+  <link rel="modulepreload" href="./js/audio.js?v=3" />
+  <link rel="modulepreload" href="./js/poster.js?v=3" />
+  <!-- The first two orbs are always drawn from these three tiers. -->
+  <link rel="preload" as="image" crossorigin="anonymous" href="./assets/logos/banana.png?v=1" />
+  <link rel="preload" as="image" crossorigin="anonymous" href="./assets/logos/doubao.png?v=1" />
+  <link rel="preload" as="image" crossorigin="anonymous" href="./assets/logos/kimi.png?v=1" />
 </head>
 <body>
   <div class="studio-backdrop" aria-hidden="true">
@@ -24,7 +36,7 @@
     <!-- Top Compact Header -->
     <header class="top-bar">
       <div class="brand-group">
-        <img class="brand-emblem" src="./assets/logos/agi.png" alt="AGI" />
+        <img crossorigin="anonymous" class="brand-emblem" src="./assets/logos/agi.png?v=1" alt="AGI" />
         <div class="brand-text">
           <h1 id="gameTitle">合成大 AGI</h1>
           <p id="gameSub">纯物理 · 无道具冲榜</p>
@@ -61,7 +73,7 @@
           <span id="quipText">纯技术无道具 · 实时全服榜</span>
         </div>
         <div class="agi-counter" id="agiCounter">
-          <img src="./assets/logos/agi.png" alt="" />
+          <img crossorigin="anonymous" src="./assets/logos/agi.png?v=1" alt="" />
           <span id="lblAgiCount">大 AGI</span>
           <strong id="agiCountVal">0</strong>
         </div>
@@ -71,7 +83,7 @@
         <div class="hud-label" id="lblNext">下一个</div>
         <div class="next-orb-wrap" id="nextOrbWrap">
           <div class="next-orb-badge" id="nextOrbBadge">
-            <img id="nextOrbImg" src="./assets/logos/banana.png" alt="" />
+            <img id="nextOrbImg" crossorigin="anonymous" alt="" />
           </div>
         </div>
         <div class="next-name" id="nextOrbName">Nano 香蕉</div>
@@ -123,7 +135,7 @@
       <!-- Hero Row: Live Tank Overflow Snapshot + Big Score & Peak Orb -->
       <div class="res-hero">
         <div class="snapshot-frame">
-          <img id="resSnapshotImg" src="" alt="阵亡现场实拍" />
+          <img id="resSnapshotImg" style="visibility: hidden" alt="阵亡现场实拍" />
           <span class="snapshot-tag" id="resSnapCaption">📸 阵亡现场实拍</span>
         </div>
 
@@ -135,7 +147,7 @@
 
           <div class="res-peak-pill">
             <div class="peak-orb-mini" id="resPeakOrb">
-              <img id="resPeakImg" src="./assets/logos/banana.png" alt="" />
+              <img id="resPeakImg" crossorigin="anonymous" alt="" />
             </div>
             <div class="peak-meta">
               <span id="lblStatMaxTier">最高合成</span>
@@ -234,6 +246,6 @@
       window.MERGE_AGI_API_BASE = 'https://merge-agi-662767115249.us-east1.run.app';
     }
   </script>
-  <script type="module" src="./js/game.js?v=4"></script>
+  <script type="module" src="./js/game.js?v=5"></script>
 </body>
 </html>

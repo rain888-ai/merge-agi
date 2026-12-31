@@ -3,7 +3,7 @@
 // Offscreen-cached tank backdrop & glass overlay · Zero per-frame gradients · iOS 15+ safe
 // ============================================================================
 
-import { TIERS, MAX_TIER, loadTierImage } from './tiers.js?v=3';
+import { TIERS, MAX_TIER } from './tiers.js?v=3';
 import {
   TANK_WIDTH,
   TANK_HEIGHT,
@@ -50,7 +50,7 @@ export class MergeRenderer {
     this.logicalH = TANK_HEIGHT + this.padTop + this.padBot;
 
     this.spriteCache = new Array(TIERS.length).fill(null);
-    this.logoImages = new Array(TIERS.length).fill(null);
+    this.logoImages = new Array(TIERS.length);
 
     // Pre-rendered static tank layers (eliminates per-frame gradients & GPU shadow blur)
     this.tankBackCache = null;
@@ -72,7 +72,11 @@ export class MergeRenderer {
   }
 
   resize() {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // CSS scales the tank. Only a pixel density change needs new backing stores.
+    if (this.tankBackCache && dpr === this.dpr) return;
+    this.dpr = dpr;
+    this.openingSprite = null;
     this.canvas.width = Math.round(this.logicalW * this.dpr);
     this.canvas.height = Math.round(this.logicalH * this.dpr);
     this.buildStaticTankCaches();
@@ -164,17 +168,29 @@ export class MergeRenderer {
     this.tankGlassCache = glass;
   }
 
-  async initSprites() {
-    const imgs = await Promise.all(TIERS.map((_, i) => loadTierImage(i)));
-    this.logoImages = imgs;
-    this.rebuildSprites();
+  registerLogo(tier, img) {
+    // Reuse the evolution track's image. An icon finishing late invalidates
+    // its numbered fallback, without building sprites for unused tiers.
+    this.logoImages[tier] = img;
+    img.addEventListener('load', () => { this.spriteCache[tier] = null; }, { once: true });
   }
 
-  rebuildSprites() {
-    const scale = 2;
-    for (let i = 0; i < TIERS.length; i++) {
-      this.spriteCache[i] = this.buildOrbSprite(TIERS[i], this.logoImages[i], scale);
+  prepareSprite(tier) {
+    const img = this.logoImages[tier];
+    if (!img.complete) {
+      img.fetchPriority = 'high';
+      img.loading = 'eager';
     }
+  }
+
+  spriteFor(tier) {
+    if (!this.spriteCache[tier]) {
+      this.prepareSprite(tier);
+      const img = this.logoImages[tier];
+      const logo = img.complete && img.naturalWidth ? img : null;
+      this.spriteCache[tier] = this.buildOrbSprite(TIERS[tier], logo);
+    }
+    return this.spriteCache[tier];
   }
 
   buildOrbSprite(t, logoImg, scale = 2) {
@@ -274,6 +290,12 @@ export class MergeRenderer {
       ctx.shadowOffsetY = 1.5 * scale;
       ctx.drawImage(logoImg, cx - iconSize / 2, cy - iconSize / 2, iconSize, iconSize);
       ctx.restore();
+    } else {
+      ctx.fillStyle = t.rim;
+      ctx.font = `bold ${r * 0.82}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(t.level), cx, cy);
     }
 
     ctx.save();
@@ -452,7 +474,22 @@ export class MergeRenderer {
     this.shakeTime = 0;
   }
 
+  hasActiveFx() {
+    return this.activeParticles > 0 || this.activeRings > 0 || this.activeFloats > 0 || this.shakeTime > 0;
+  }
+
   render(world, isAiming = false) {
+    // The opening preview is static until input, a sprite update or a DPR change.
+    // Keep the physics clock running for the original session/checkpoint timings.
+    if (!world.dropCount && !world.gameOver && !this.hasActiveFx()) {
+      const sprite = this.spriteFor(world.currentTier);
+      if (this.openingSprite === sprite && this.openingX === world.aimX && this.openingAim === isAiming) return;
+      this.openingSprite = sprite;
+      this.openingX = world.aimX;
+      this.openingAim = isAiming;
+    } else {
+      this.openingSprite = null;
+    }
     const ctx = this.ctx;
     const dpr = this.dpr;
 
@@ -611,24 +648,16 @@ export class MergeRenderer {
     ctx.globalAlpha = alpha;
 
     // Waiting orb sprite
-    const sprite = this.spriteCache[tier];
-    if (sprite) {
-      const hl = sprite.halfLogical;
-      const pop = 0.88 + 0.12 * alpha;
-      ctx.drawImage(sprite.canvas, x - hl * pop, SPAWN_Y - hl * pop, hl * 2 * pop, hl * 2 * pop);
-    } else {
-      ctx.fillStyle = def.fillMid;
-      ctx.beginPath();
-      ctx.arc(x, SPAWN_Y, def.radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const sprite = this.spriteFor(tier);
+    const hl = sprite.halfLogical;
+    const pop = 0.88 + 0.12 * alpha;
+    ctx.drawImage(sprite.canvas, x - hl * pop, SPAWN_Y - hl * pop, hl * 2 * pop, hl * 2 * pop);
 
     ctx.restore();
   }
 
   drawOrb(ctx, orb, isBreaching) {
-    const sprite = this.spriteCache[orb.tier];
-    const def = TIERS[orb.tier];
+    const sprite = this.spriteFor(orb.tier);
 
     ctx.save();
     ctx.translate(orb.x, orb.y);
@@ -670,15 +699,8 @@ export class MergeRenderer {
 
     ctx.rotate(orb.angle);
 
-    if (sprite) {
-      const hl = sprite.halfLogical;
-      ctx.drawImage(sprite.canvas, -hl, -hl, hl * 2, hl * 2);
-    } else {
-      ctx.fillStyle = def.fillMid;
-      ctx.beginPath();
-      ctx.arc(0, 0, orb.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const hl = sprite.halfLogical;
+    ctx.drawImage(sprite.canvas, -hl, -hl, hl * 2, hl * 2);
 
     ctx.restore();
   }
@@ -745,11 +767,14 @@ export class MergeRenderer {
     ctx.restore();
   }
 
-  captureSnapshotDataUrl() {
-    try {
-      return this.canvas.toDataURL('image/png');
-    } catch {
-      return null;
-    }
+  captureSnapshot() {
+    // toBlob copies this frame immediately, then encodes PNG asynchronously.
+    return new Promise((resolve) => {
+      try {
+        this.canvas.toBlob(resolve, 'image/png');
+      } catch {
+        resolve(null);
+      }
+    });
   }
 }
